@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Knowledge Guardians</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    
+    <!-- Babel para traducir JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&family=JetBrains+Mono:wght@400;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .font-mono { font-family: 'JetBrains Mono', monospace; }
+        .animate-spin-slow { animation: spin 3s linear infinite; }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="bg-slate-950 text-white select-none">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- ICONOS (SVG Inline para no depender de librerías externas en el HTML) ---
+        const Icon = ({ path, size = 24, className = "", fill = "none", stroke = "currentColor" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke={stroke} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                {path}
+            </svg>
+        );
+
+        const Icons = {
+            ArrowUp: (p) => <Icon {...p} path={<path d="M12 19V5m-7 7l7-7 7 7"/>} />,
+            ArrowDown: (p) => <Icon {...p} path={<path d="M12 5v14m7-7l-7 7-7-7"/>} />,
+            ArrowLeft: (p) => <Icon {...p} path={<path d="M19 12H5m7 7l-7-7 7-7"/>} />,
+            ArrowRight: (p) => <Icon {...p} path={<path d="M5 12h14m-7 7l7-7-7-7"/>} />,
+            Shield: (p) => <Icon {...p} path={<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>} />,
+            Sword: (p) => <Icon {...p} path={<path d="M14.5 17.5L3 6V3h3l11.5 11.5m-5 5L21 21l-3-3m-9.5-6L19 4"/>} />,
+            Brain: (p) => <Icon {...p} path={<path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 1.98-3A2.5 2.5 0 0 1 9.5 2Z M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-1.98-3A2.5 2.5 0 0 0 14.5 2Z"/>} />,
+            Volume2: (p) => <Icon {...p} path={<path d="M11 5L6 9H2v6h4l5 4V5zM19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/>} />,
+            Heart: (p) => <Icon {...p} fill="currentColor" stroke="none" path={<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>} />,
+            Flag: (p) => <Icon {...p} fill="currentColor" stroke="none" path={<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1zM4 22v-7"/>} />,
+            BookOpen: (p) => <Icon {...p} path={<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>} />,
+            Star: (p) => <Icon {...p} fill="currentColor" stroke="none" path={<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>} />,
+            Zap: (p) => <Icon {...p} fill="currentColor" stroke="none" path={<path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>} />,
+            HelpCircle: (p) => <Icon {...p} path={<><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></>} />,
+            User: (p) => <Icon {...p} path={<><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></>} />,
+            Info: (p) => <Icon {...p} path={<><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></>} />,
+            X: (p) => <Icon {...p} path={<path d="M18 6L6 18M6 6l12 12"/>} />,
+        };
+
+        // --- DATOS DEL JUEGO ---
+
+        const LEVELS = [
+          { id: 1, name: "The Whispering Forest", description: "Basic B1 Grammar", color: "bg-emerald-900", wallColor: "#064e3b", floorColor: "#10b981", enemies: 3, chests: 2 },
+          { id: 2, name: "The Sunken Ruins", description: "Past Tenses", color: "bg-blue-900", wallColor: "#1e3a8a", floorColor: "#3b82f6", enemies: 4, chests: 3 },
+          { id: 3, name: "The Cyber Citadel", description: "Advanced Listening", color: "bg-purple-900", wallColor: "#581c87", floorColor: "#a855f7", enemies: 5, chests: 4 }
+        ];
+
+        const QUESTIONS = [
+          { id: 1, type: 'choice', skill: 'Reading', question: "Choose the correct form: 'If I ___ you, I would study harder.'", options: ["was", "were", "am", "have been"], answer: "were", hint: "Conditional type 2.", difficulty: 1 },
+          { id: 2, type: 'input', skill: 'Writing', question: "Complete (Past Simple): 'She ___ (buy) a new car yesterday.'", answer: "bought", hint: "Irregular verb.", difficulty: 1 },
+          { id: 3, type: 'choice', skill: 'Reading', question: "Sign: 'CAUTION: WET FLOOR'. Meaning?", options: ["Clean floor", "Slippery floor", "No walking", "Dry floor"], answer: "Slippery floor", hint: "Safety warning.", difficulty: 1 },
+          { id: 4, type: 'listening', skill: 'Listening', textToSpeak: "The weather forecast says it will rain heavily tomorrow afternoon.", question: "What happens tomorrow?", options: ["Sunny", "Snow", "Rain heavily", "Windy"], answer: "Rain heavily", hint: "Listen for 'weather'.", difficulty: 1 },
+          { id: 5, type: 'listening', skill: 'Listening', textToSpeak: "Accommodation", question: "Type the word you hear.", answer: "accommodation", isInput: true, hint: "Double 'c', double 'm'.", difficulty: 2 },
+          { id: 6, type: 'choice', skill: 'Vocabulary', question: "Synonym for 'Huge'?", options: ["Tiny", "Enormous", "Average", "Soft"], answer: "Enormous", hint: "Starts with E.", difficulty: 1 },
+          { id: 7, type: 'choice', skill: 'Grammar', question: "I have lived here ___ 2010.", options: ["for", "since", "during", "ago"], answer: "since", hint: "Specific point in time.", difficulty: 2 },
+          { id: 8, type: 'input', skill: 'Writing', question: "Passive: 'People speak English here.' -> 'English ___ spoken here.'", answer: "is", hint: "Verb to be.", difficulty: 2 }
+        ];
+
+        // --- COMPONENTES ---
+
+        const RulesModal = ({ onClose }) => (
+            <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
+                <div className="bg-slate-800 text-white p-6 rounded-xl w-full max-w-md border border-slate-600 shadow-2xl overflow-y-auto max-h-[90vh]">
+                    <div className="flex justify-between items-center mb-4 border-b border-slate-600 pb-2">
+                        <h2 className="text-2xl font-bold text-emerald-400 flex items-center gap-2">
+                           <Icons.Brain size={24} /> Reglas del Juego
+                        </h2>
+                        <button onClick={onClose} className="text-slate-400 hover:text-white p-1 rounded hover:bg-slate-700">
+                          <Icons.X size={24} />
+                        </button>
+                    </div>
+                    <div className="space-y-4 text-sm md:text-base text-slate-300">
+                        <section>
+                            <h3 className="font-bold text-white mb-1 flex items-center gap-2">🎯 Objetivo</h3>
+                            <p>Encuentra la <span className="text-purple-400 font-bold">Bandera de Salida 🏁</span> para pasar de nivel. 3 Niveles en total.</p>
+                        </section>
+                        <section>
+                            <h3 className="font-bold text-white mb-1 flex items-center gap-2">⚔️ Desafíos</h3>
+                            <ul className="list-none space-y-2 mt-2">
+                                <li className="flex items-start gap-2"><Icons.Sword size={18} className="text-red-400 mt-1 shrink-0" /> <span><strong>Guardianes:</strong> Bloquean el paso. Responde bien para vencer.</span></li>
+                                <li className="flex items-start gap-2"><Icons.BookOpen size={18} className="text-yellow-400 mt-1 shrink-0" /> <span><strong>Cofres:</strong> Puntos extra. Opcionales.</span></li>
+                            </ul>
+                        </section>
+                        <section>
+                            <h3 className="font-bold text-white mb-1 flex items-center gap-2">⚡ Poderes</h3>
+                            <ul className="list-none space-y-2 mt-2">
+                                <li className="flex items-center gap-2"><Icons.Zap size={16} className="text-blue-400" /> <span><strong>Freeze:</strong> Detiene el tiempo (tienes 60s).</span></li>
+                                <li className="flex items-center gap-2"><Icons.HelpCircle size={16} className="text-yellow-400" /> <span><strong>Hint:</strong> Te da una pista.</span></li>
+                            </ul>
+                        </section>
+                        <div className="bg-emerald-900/30 p-3 rounded-lg border border-emerald-800 mt-4">
+                            <p className="text-emerald-200 text-center italic text-sm">💡 <strong>Tip:</strong> ¿No sabes una palabra? ¡Investígala en Google!</p>
+                        </div>
+                    </div>
+                    <button onClick={onClose} className="w-full mt-6 py-3 bg-emerald-600 hover:bg-emerald-500 rounded-lg font-bold text-white transition shadow-lg">¡Entendido!</button>
+                </div>
+            </div>
+        );
+
+        const ControlButton = ({ onClick, icon }) => (
+            <button onClick={onClick} className="w-16 h-16 bg-slate-700 hover:bg-slate-600 active:bg-slate-500 rounded-xl flex items-center justify-center text-white shadow-lg border-b-4 border-slate-900 active:border-b-0 active:translate-y-1 transition-all touch-manipulation">
+                {icon}
+            </button>
+        );
+
+        const BattleInterface = ({ challenge, onComplete, playerStats, setPlayerStats }) => {
+            const [timeLeft, setTimeLeft] = useState(challenge.timeLeft);
+            const [userAnswer, setUserAnswer] = useState("");
+            const [feedback, setFeedback] = useState(null);
+            const [usedHint, setUsedHint] = useState(false);
+            const timerRef = useRef(null);
+
+            useEffect(() => {
+                timerRef.current = setInterval(() => {
+                    setTimeLeft(prev => {
+                        if (prev <= 1) {
+                            clearInterval(timerRef.current);
+                            handleFail("Time's up!");
+                            return 0;
+                        }
+                        return prev - 1;
+                    });
+                }, 1000);
+                return () => clearInterval(timerRef.current);
+            }, []);
+
+            const handleFail = (reason) => {
+                setFeedback({ type: 'error', text: reason || "Incorrect!" });
+                setTimeout(() => onComplete(false), 1500);
+            };
+
+            const handleSuccess = () => {
+                setFeedback({ type: 'success', text: "Correct!" });
+                setTimeout(() => onComplete(true), 1500);
+            };
+
+            const checkAnswer = () => {
+                const correct = challenge.answer.toLowerCase().trim();
+                const user = userAnswer.toLowerCase().trim();
+                if (user === correct) handleSuccess();
+                else handleFail(`Wrong! Answer: ${challenge.answer}`);
+            };
+
+            const playAudio = () => {
+                if ('speechSynthesis' in window) {
+                    const utterance = new SpeechSynthesisUtterance(challenge.textToSpeak);
+                    utterance.lang = 'en-US';
+                    utterance.rate = 0.9;
+                    window.speechSynthesis.speak(utterance);
+                } else {
+                    alert("TTS not supported.");
+                }
+            };
+
+            const usePower = (power) => {
+                if (power === 'freeze' && playerStats.powers.freeze > 0) {
+                    setPlayerStats(prev => ({...prev, powers: {...prev.powers, freeze: prev.powers.freeze - 1}}));
+                    clearInterval(timerRef.current);
+                }
+                if (power === 'hint' && playerStats.powers.hint > 0 && !usedHint) {
+                    setPlayerStats(prev => ({...prev, powers: {...prev.powers, hint: prev.powers.hint - 1}}));
+                    setUsedHint(true);
+                }
+            };
+
+            return (
+                <div className="bg-slate-800 text-white p-6 rounded-xl w-full max-w-md shadow-2xl border border-slate-600 relative">
+                    <div className="flex justify-between items-center mb-4">
+                        <div className="flex items-center gap-2 text-emerald-400 font-bold">
+                           {challenge.sourceType === 'enemy' ? <Icons.Sword size={20} /> : <Icons.BookOpen size={20} />}
+                           <span>{challenge.skill} Check</span>
+                        </div>
+                        <div className={`font-mono text-xl font-bold ${timeLeft < 10 ? 'text-red-500 animate-pulse' : 'text-white'}`}>{timeLeft}s</div>
+                    </div>
+                    <div className="mb-6">
+                        <p className="text-lg mb-2">{challenge.question}</p>
+                        {challenge.type === 'listening' && (
+                            <button onClick={playAudio} className="w-full py-3 bg-blue-600 hover:bg-blue-500 rounded-lg flex items-center justify-center gap-2 mb-4 transition">
+                                <Icons.Volume2 /> Play Audio
+                            </button>
+                        )}
+                        {challenge.options ? (
+                            <div className="grid grid-cols-1 gap-2">
+                                {challenge.options.map((opt, idx) => (
+                                    <button key={idx} onClick={() => opt === challenge.answer ? handleSuccess() : handleFail(`Wrong! Answer: ${challenge.answer}`)}
+                                        className="p-3 bg-slate-700 hover:bg-slate-600 rounded-lg text-left transition border border-slate-600">
+                                        {opt}
+                                    </button>
+                                ))}
+                            </div>
+                        ) : (
+                            <div className="flex gap-2">
+                                <input type="text" value={userAnswer} onChange={(e) => setUserAnswer(e.target.value)} className="flex-1 p-3 rounded-lg bg-slate-900 border border-slate-600 focus:border-emerald-500 outline-none" placeholder="Type answer..." onKeyDown={(e) => e.key === 'Enter' && checkAnswer()} />
+                                <button onClick={checkAnswer} className="bg-emerald-600 px-4 rounded-lg">Go</button>
+                            </div>
+                        )}
+                    </div>
+                    {feedback && (
+                        <div className={`absolute inset-0 rounded-xl flex items-center justify-center font-bold text-2xl bg-opacity-95 z-20 ${feedback.type === 'success' ? 'bg-emerald-800' : 'bg-red-900'}`}>
+                            {feedback.text}
+                        </div>
+                    )}
+                    <div className="flex justify-between items-center border-t border-slate-700 pt-4 mt-4">
+                        <div className="flex gap-2">
+                            <button disabled={playerStats.powers.freeze <= 0} onClick={() => usePower('freeze')} className="p-2 bg-blue-900/50 text-blue-300 rounded hover:bg-blue-800 disabled:opacity-30 flex flex-col items-center text-xs"><Icons.Zap size={16} /> Freeze</button>
+                            <button disabled={playerStats.powers.hint <= 0 || usedHint} onClick={() => usePower('hint')} className="p-2 bg-yellow-900/50 text-yellow-300 rounded hover:bg-yellow-800 disabled:opacity-30 flex flex-col items-center text-xs"><Icons.HelpCircle size={16} /> Hint</button>
+                        </div>
+                        {usedHint && <div className="text-yellow-400 text-sm animate-pulse italic">Hint: {challenge.hint}</div>}
+                    </div>
+                </div>
+            );
+        };
+
+        const GameBoard = ({ map, playerPos, levelConfig }) => {
+            if (map.length === 0) return null;
+            return (
+                <div className="grid gap-1 bg-slate-900 p-2" style={{ gridTemplateColumns: `repeat(${map.length}, minmax(0, 1fr))`, width: 'min(90vw, 400px)', height: 'auto' }}>
+                    {map.map((row, y) => row.map((cell, x) => {
+                        let content = null;
+                        let bgClass = '';
+                        if (x === playerPos.x && y === playerPos.y) { content = <div className="text-white animate-pulse"><Icons.User size="70%" /></div>; bgClass = 'bg-emerald-600'; }
+                        else if (cell === 2) { content = <div className="text-red-500 animate-bounce"><Icons.Sword size="70%" /></div>; bgClass = 'bg-red-900/30'; }
+                        else if (cell === 3) { content = <div className="text-yellow-400"><Icons.BookOpen size="70%" /></div>; bgClass = 'bg-yellow-900/30'; }
+                        else if (cell === 4) { content = <div className="text-white animate-bounce"><Icons.Flag size="70%" fill="currentColor" /></div>; bgClass = 'bg-purple-600'; }
+                        const style = cell === 1 ? { backgroundColor: levelConfig.wallColor } : { backgroundColor: levelConfig.floorColor, opacity: (x === playerPos.x && y === playerPos.y) ? 1 : 0.7 };
+                        return <div key={`${x}-${y}`} className={`rounded-sm flex items-center justify-center aspect-square transition-colors duration-200 ${bgClass}`} style={style}>{content}</div>;
+                    }))}
+                </div>
+            );
+        };
+
+        function App() {
+            const [gameState, setGameState] = useState('MENU');
+            const [level, setLevel] = useState(1);
+            const [playerStats, setPlayerStats] = useState({ hp: 3, maxHp: 3, xp: 0, score: 0, powers: { freeze: 1, hint: 2 } });
+            const [currentChallenge, setCurrentChallenge] = useState(null);
+            const [message, setMessage] = useState(null);
+            const [map, setMap] = useState([]);
+            const [playerPos, setPlayerPos] = useState({ x: 1, y: 1 });
+            const [showRules, setShowRules] = useState(false);
+
+            const generateMap = (levelId) => {
+                const size = 10;
+                let newMap = Array(size).fill().map(() => Array(size).fill(0));
+                for(let i=0; i<size; i++) { newMap[0][i] = 1; newMap[size-1][i] = 1; newMap[i][0] = 1; newMap[i][size-1] = 1; }
+                for(let i=0; i<15; i++) { const rx = Math.floor(Math.random()*(size-2))+1; const ry = Math.floor(Math.random()*(size-2))+1; if(newMap[ry][rx] === 0) newMap[ry][rx] = 1; }
+                let enemies = LEVELS[levelId-1].enemies;
+                while(enemies > 0) { const rx = Math.floor(Math.random()*(size-2))+1; const ry = Math.floor(Math.random()*(size-2))+1; if(newMap[ry][rx] === 0) { newMap[ry][rx] = 2; enemies--; }}
+                let chests = LEVELS[levelId-1].chests;
+                while(chests > 0) { const rx = Math.floor(Math.random()*(size-2))+1; const ry = Math.floor(Math.random()*(size-2))+1; if(newMap[ry][rx] === 0) { newMap[ry][rx] = 3; chests--; }}
+                let exitPlaced = false;
+                while(!exitPlaced) { const rx = Math.floor(Math.random()*(size-2))+1; const ry = Math.floor(Math.random()*(size-2))+1; if(newMap[ry][rx] === 0) { newMap[ry][rx] = 4; exitPlaced = true; }}
+                newMap[1][1] = 0;
+                setMap(newMap);
+                setPlayerPos({ x: 1, y: 1 });
+            };
+
+            const startGame = () => { setPlayerStats({ hp: 3, maxHp: 3, xp: 0, score: 0, powers: { freeze: 1, hint: 2 } }); setLevel(1); generateMap(1); setGameState('PLAYING'); };
+            const nextLevel = () => { if (level < 3) { setLevel(l => l + 1); generateMap(level + 1); setMessage("LEVEL COMPLETE!"); setTimeout(() => setMessage(null), 2000); } else { setGameState('VICTORY'); } };
+
+            const movePlayer = (dx, dy) => {
+                if (gameState !== 'PLAYING') return;
+                const newX = playerPos.x + dx;
+                const newY = playerPos.y + dy;
+                if (map[newY] && map[newY][newX] !== undefined) {
+                    const tile = map[newY][newX];
+                    if (tile === 1) return;
+                    if (tile === 2) { triggerChallenge('enemy', newX, newY); return; }
+                    if (tile === 3) { triggerChallenge('chest', newX, newY); return; }
+                    if (tile === 4) { nextLevel(); return; }
+                    setPlayerPos({ x: newX, y: newY });
+                }
+            };
+
+            const triggerChallenge = (type, targetX, targetY) => {
+                const randomQ = QUESTIONS[Math.floor(Math.random() * QUESTIONS.length)];
+                setCurrentChallenge({ ...randomQ, targetX, targetY, sourceType: type, timeLeft: 60 });
+                setGameState('BATTLE');
+            };
+
+            const handleChallengeComplete = (success) => {
+                if (success) {
+                    const rewardXP = currentChallenge.sourceType === 'enemy' ? 50 : 100;
+                    const rewardScore = currentChallenge.sourceType === 'enemy' ? 100 : 200;
+                    setPlayerStats(prev => ({ ...prev, xp: prev.xp + rewardXP, score: prev.score + rewardScore }));
+                    const newMap = [...map]; newMap[currentChallenge.targetY][currentChallenge.targetX] = 0; setMap(newMap);
+                    setPlayerPos({ x: currentChallenge.targetX, y: currentChallenge.targetY });
+                    setMessage(currentChallenge.sourceType === 'enemy' ? "Enemy Defeated!" : "Chest Opened!");
+                } else {
+                    setPlayerStats(prev => ({ ...prev, hp: prev.hp - 1 }));
+                    setMessage("Ouch! Damage taken.");
+                    if (playerStats.hp - 1 <= 0) { setGameState('GAMEOVER'); return; }
+                }
+                setGameState('PLAYING'); setCurrentChallenge(null); setTimeout(() => setMessage(null), 2000);
+            };
+
+            // Teclado
+            useEffect(() => {
+                const handleKeyDown = (e) => {
+                    if (gameState !== 'PLAYING') return;
+                    if(e.key === 'ArrowUp') movePlayer(0, -1);
+                    if(e.key === 'ArrowDown') movePlayer(0, 1);
+                    if(e.key === 'ArrowLeft') movePlayer(-1, 0);
+                    if(e.key === 'ArrowRight') movePlayer(1, 0);
+                };
+                window.addEventListener('keydown', handleKeyDown);
+                return () => window.removeEventListener('keydown', handleKeyDown);
+            }, [playerPos, gameState]);
+
+            if (gameState === 'MENU') return (
+                <div className="min-h-screen flex flex-col items-center justify-center p-4 font-sans text-center bg-slate-900">
+                    <div className="mb-8 animate-bounce"><Icons.Brain size={64} className="text-emerald-400 mx-auto" /></div>
+                    <h1 className="text-4xl md:text-6xl font-extrabold mb-4 text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-blue-500">THE KNOWLEDGE GUARDIANS</h1>
+                    <p className="text-lg text-slate-300 mb-8 max-w-md">Explora, aprende y vence.</p>
+                    <div className="flex flex-col gap-4 w-full max-w-xs">
+                        <button onClick={startGame} className="px-8 py-4 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold text-xl shadow-lg flex items-center justify-center gap-2"><Icons.Sword size={24} /> JUGAR</button>
+                        <button onClick={() => setShowRules(true)} className="px-8 py-3 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-xl font-bold text-lg shadow-lg flex items-center justify-center gap-2"><Icons.Info size={20} /> INSTRUCCIONES</button>
+                    </div>
+                    {showRules && <RulesModal onClose={() => setShowRules(false)} />}
+                </div>
+            );
+
+            if (gameState === 'GAMEOVER') return (
+                <div className="min-h-screen bg-red-950 flex flex-col items-center justify-center p-4 text-center">
+                    <h1 className="text-5xl font-bold mb-4">GAME OVER</h1>
+                    <p className="mb-8 text-2xl font-mono">Score: {playerStats.score}</p>
+                    <button onClick={() => setGameState('MENU')} className="px-6 py-3 bg-white text-red-900 rounded-lg font-bold">Volver al Menú</button>
+                </div>
+            );
+
+            if (gameState === 'VICTORY') return (
+                <div className="min-h-screen bg-yellow-900 flex flex-col items-center justify-center p-4 text-center">
+                    <Icons.Star size={64} className="text-yellow-400 mx-auto mb-6 animate-spin-slow" />
+                    <h1 className="text-5xl font-bold mb-4 text-yellow-300">¡MISIÓN CUMPLIDA!</h1>
+                    <div className="bg-black/30 p-6 rounded-xl mb-8"><p className="text-3xl font-mono text-emerald-400">Score: {playerStats.score}</p></div>
+                    <button onClick={() => setGameState('MENU')} className="px-6 py-3 bg-yellow-500 text-black rounded-lg font-bold">Jugar de Nuevo</button>
+                </div>
+            );
+
+            return (
+                <div className={`min-h-screen flex flex-col items-center justify-center p-2 relative overflow-hidden ${LEVELS[level-1].color}`}>
+                    <div className="w-full max-w-2xl bg-slate-800/90 p-3 rounded-xl mb-4 flex justify-between items-center shadow-xl backdrop-blur-sm z-10">
+                        <div className="flex items-center gap-4"><div className="flex items-center gap-1 text-red-400"><Icons.Heart fill="currentColor" /> <span className="font-bold text-xl">{playerStats.hp}</span></div></div>
+                        <div className="font-mono text-xl text-emerald-400 font-bold">{playerStats.score} PTS</div>
+                        <div className="flex gap-2">
+                           <div className="flex items-center gap-1 text-blue-300 bg-blue-900/50 px-2 rounded"><Icons.Zap size={16} /> <span className="text-sm">{playerStats.powers.freeze}</span></div>
+                           <div className="flex items-center gap-1 text-yellow-300 bg-yellow-900/50 px-2 rounded"><Icons.HelpCircle size={16} /> <span className="text-sm">{playerStats.powers.hint}</span></div>
+                           <button onClick={() => setShowRules(true)} className="ml-2 text-slate-400 hover:text-white"><Icons.Info size={20} /></button>
+                        </div>
+                    </div>
+                    {message && <div className="absolute top-20 z-50 animate-bounce bg-white text-slate-900 px-4 py-2 rounded-full font-bold shadow-lg">{message}</div>}
+                    <div className="relative shadow-2xl rounded-lg overflow-hidden border-4 border-slate-700 bg-slate-950">
+                        <GameBoard map={map} playerPos={playerPos} levelConfig={LEVELS[level-1]} />
+                        {gameState === 'BATTLE' && currentChallenge && <div className="absolute inset-0 z-20 bg-black/80 backdrop-blur-md flex items-center justify-center p-4"><BattleInterface challenge={currentChallenge} onComplete={handleChallengeComplete} playerStats={playerStats} setPlayerStats={setPlayerStats} /></div>}
+                    </div>
+                    <div className="mt-6 grid grid-cols-3 gap-2 md:gap-4">
+                         <div />
+                         <ControlButton onClick={() => movePlayer(0, -1)} icon={<Icons.ArrowUp />} />
+                         <div />
+                         <ControlButton onClick={() => movePlayer(-1, 0)} icon={<Icons.ArrowLeft />} />
+                         <div className="flex items-center justify-center"><div className="w-4 h-4 rounded-full bg-slate-600"></div></div>
+                         <ControlButton onClick={() => movePlayer(1, 0)} icon={<Icons.ArrowRight />} />
+                         <div />
+                         <ControlButton onClick={() => movePlayer(0, 1)} icon={<Icons.ArrowDown />} />
+                         <div />
+                    </div>
+                    {showRules && <RulesModal onClose={() => setShowRules(false)} />}
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
